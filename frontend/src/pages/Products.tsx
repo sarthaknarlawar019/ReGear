@@ -1,105 +1,28 @@
-import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+﻿import { useSearchParams } from "react-router-dom";
 import { Search, SlidersHorizontal, X } from "lucide-react";
+import { conditions, useApiResource, useApiResponse } from "../services/marketplace";
+import type { Category, Product } from "../services/marketplace";
+import ProductCard from "../components/ProductCard";
 
-const products = [
-  {
-    id: 1,
-    name: "Wireless Headphones",
-    category: "Electronics",
-    condition: "Like New",
-    price: 2499,
-    image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600",
-  },
-  {
-    id: 2,
-    name: "Classic Backpack",
-    category: "Accessories",
-    condition: "Good",
-    price: 1299,
-    image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600",
-  },
-  {
-    id: 3,
-    name: "Running Sneakers",
-    category: "Footwear",
-    condition: "Like New",
-    price: 1899,
-    image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600",
-  },
-  {
-    id: 4,
-    name: "Smart Watch",
-    category: "Electronics",
-    condition: "Good",
-    price: 2999,
-    image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600",
-  },
-  {
-    id: 5,
-    name: "Casual T-Shirt",
-    category: "Fashion",
-    condition: "Like New",
-    price: 499,
-    image: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=600",
-  },
-  {
-    id: 6,
-    name: "Digital Camera",
-    category: "Electronics",
-    condition: "Good",
-    price: 8999,
-    image: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=600",
-  },
-  {
-    id: 7,
-    name: "Leather Watch",
-    category: "Accessories",
-    condition: "Like New",
-    price: 1599,
-    image: "https://images.unsplash.com/photo-1524805444758-089113d48a6d?w=600",
-  },
-  {
-    id: 8,
-    name: "Sports Shoes",
-    category: "Footwear",
-    condition: "Good",
-    price: 1499,
-    image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600",
-  },
-];
-
-const categories = ["All", "Electronics", "Fashion", "Footwear", "Accessories"];
+type ProductPage = { data: Product[]; page: number; total: number; totalPages: number };
+const filterClass = "block w-full mt-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal";
 
 function Products() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const search = searchParams.get("search") ?? "";
+  const category = searchParams.get("category") ?? "";
+  const sort = searchParams.get("sort") ?? "newest";
+  const { data: categories = [], error: categoryError } = useApiResource<Category[]>("/categories", "Unable to load categories.");
+  const { data, loading, error, reload } = useApiResponse<ProductPage>(`/products?${searchParams}`, "Unable to load products. Please try again.", 200);
+  const products = data?.data ?? [];
 
-  const [search, setSearch] = useState(searchParams.get("search") || "");
-  const [category, setCategory] = useState(
-    searchParams.get("category") || "All",
-  );
-  const [sort, setSort] = useState("default");
-
-  const filteredProducts = useMemo(() => {
-    let result = products.filter((product) => {
-      const matchesSearch = product.name
-        .toLowerCase()
-        .includes(search.toLowerCase());
-
-      const matchesCategory =
-        category === "All" || product.category === category;
-
-      return matchesSearch && matchesCategory;
-    });
-
-    if (sort === "low-high") {
-      result = [...result].sort((a, b) => a.price - b.price);
-    } else if (sort === "high-low") {
-      result = [...result].sort((a, b) => b.price - a.price);
-    }
-
-    return result;
-  }, [search, category, sort]);
+  function updateFilter(name: string, value: string, replace = false) {
+    const next = new URLSearchParams(searchParams);
+    if (name !== "page") next.delete("page");
+    if (value) next.set(name, value);
+    else next.delete(name);
+    setSearchParams(next, { replace, preventScrollReset: true });
+  }
 
   return (
     <section className="bg-slate-50 min-h-screen py-12 lg:py-16">
@@ -126,7 +49,9 @@ function Products() {
               <input
                 type="text"
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => updateFilter("search", event.target.value, true)}
+                aria-label="Search products"
+                maxLength={120}
                 placeholder="Search products..."
                 className="w-full ml-3 outline-none text-sm text-slate-700 bg-transparent"
               />
@@ -134,7 +59,7 @@ function Products() {
               {search && (
                 <button
                   type="button"
-                  onClick={() => setSearch("")}
+                  onClick={() => updateFilter("search", "")}
                   aria-label="Clear search"
                   className="text-slate-400 hover:text-slate-700"
                 >
@@ -148,10 +73,12 @@ function Products() {
 
               <select
                 value={sort}
-                onChange={(event) => setSort(event.target.value)}
+                onChange={(event) => updateFilter("sort", event.target.value)}
+                aria-label="Sort products"
                 className="flex-1 lg:w-48 border border-slate-200 rounded-lg px-4 py-3 text-sm text-slate-700 outline-none focus:border-blue-500 bg-white"
               >
-                <option value="default">Sort: Recommended</option>
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
                 <option value="low-high">Price: Low to High</option>
                 <option value="high-low">Price: High to Low</option>
               </select>
@@ -159,70 +86,75 @@ function Products() {
           </div>
 
           <div className="flex flex-wrap gap-2 mt-5">
+            <button
+              type="button"
+              onClick={() => updateFilter("category", "")}
+              aria-pressed={!category}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
+                !category
+                  ? "bg-blue-600 text-white"
+                  : "bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-blue-600"
+              }`}
+            >
+              All
+            </button>
+
             {categories.map((item) => (
               <button
-                key={item}
+                key={item.id}
                 type="button"
-                onClick={() => setCategory(item)}
+                onClick={() => updateFilter("category", item.slug)}
+                aria-pressed={category === item.slug}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
-                  category === item
+                  category === item.slug
                     ? "bg-blue-600 text-white"
                     : "bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-blue-600"
                 }`}
               >
-                {item}
+                {item.name}
               </button>
             ))}
           </div>
+          {categoryError && <p role="alert" className="mt-4 text-sm text-red-600">{categoryError}</p>}
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <label className="text-sm font-medium text-slate-700">Condition
+              <select className={filterClass} value={searchParams.get("condition") ?? ""} onChange={(event) => updateFilter("condition", event.target.value)}>
+                <option value="">Any condition</option>
+                {Object.entries(conditions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <label className="text-sm font-medium text-slate-700">Minimum price (₹)
+              <input className={filterClass} type="number" min="0" max="99999999.99" step="0.01" value={searchParams.get("minPrice") ?? ""} onChange={(event) => updateFilter("minPrice", event.target.value, true)} />
+            </label>
+            <label className="text-sm font-medium text-slate-700">Maximum price (₹)
+              <input className={filterClass} type="number" min="0" max="99999999.99" step="0.01" value={searchParams.get("maxPrice") ?? ""} onChange={(event) => updateFilter("maxPrice", event.target.value, true)} />
+            </label>
+          </div>
         </div>
 
-        <div className="flex items-center justify-between mb-6">
+        {data && <div className="flex items-center justify-between mb-6">
           <p className="text-sm text-slate-600">
-            Showing{" "}
+            Showing {products.length} of{" "}
             <span className="font-semibold text-slate-900">
-              {filteredProducts.length}
+              {data.total}
             </span>{" "}
             products
           </p>
-        </div>
+        </div>}
 
-        {filteredProducts.length > 0 ? (
+        {loading ? (
+          <div role="status" className="text-center py-16 text-slate-500">
+            Loading products...
+          </div>
+        ) : error ? (
+          <div className="bg-white border border-slate-200 rounded-xl py-16 px-6 text-center">
+            <p role="alert" className="text-red-600">{error}</p>
+            <button type="button" onClick={reload} className="mt-3 text-sm font-semibold text-blue-600">Try again</button>
+            <button type="button" onClick={() => setSearchParams({})} className="ml-4 text-sm font-semibold text-slate-600">Clear filters</button>
+          </div>
+        ) : products.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {filteredProducts.map((product) => (
-              <Link
-                to={`/products/${product.id}`}
-                key={product.id}
-                className="group bg-white border border-slate-200 rounded-xl overflow-hidden hover:shadow-lg transition"
-              >
-                <div className="h-56 bg-slate-100 overflow-hidden">
-                  <img
-                    src={product.image}
-                    alt={product.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                  />
-                </div>
-
-                <div className="p-5">
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="text-xs font-medium text-blue-600 bg-blue-50 px-3 py-1 rounded-full">
-                      {product.category}
-                    </span>
-
-                    <span className="text-xs text-slate-500">
-                      {product.condition}
-                    </span>
-                  </div>
-
-                  <h2 className="font-semibold text-slate-900 group-hover:text-blue-600 transition">
-                    {product.name}
-                  </h2>
-
-                  <p className="text-xl font-bold text-slate-900 mt-3">
-                    ₹{product.price.toLocaleString("en-IN")}
-                  </p>
-                </div>
-              </Link>
-            ))}
+            {products.map((product) => <ProductCard key={product.id} product={product} />)}
           </div>
         ) : (
           <div className="bg-white border border-slate-200 rounded-xl py-16 px-6 text-center">
@@ -233,21 +165,24 @@ function Products() {
             </h2>
 
             <p className="text-slate-500 text-sm mt-2">
-              Try changing your search or category filter.
+              Try changing your search or filters.
             </p>
 
             <button
               type="button"
-              onClick={() => {
-                setSearch("");
-                setCategory("All");
-                setSort("default");
-              }}
+              onClick={() => setSearchParams({})}
               className="mt-5 text-blue-600 font-semibold text-sm hover:text-blue-700"
             >
               Clear all filters
             </button>
           </div>
+        )}
+        {data && (data.page > 1 || data.totalPages > 1) && (
+          <nav aria-label="Product pages" className="mt-8 flex flex-wrap items-center justify-center gap-4 text-sm">
+            <button type="button" disabled={data.page <= 1} onClick={() => updateFilter("page", String(Math.min(data.page - 1, Math.max(data.totalPages, 1))))} className="rounded-lg border px-4 py-2 text-blue-600 disabled:opacity-40">Previous</button>
+            <span>Page {data.page} of {Math.max(data.totalPages, 1)}</span>
+            <button type="button" disabled={data.page >= data.totalPages} onClick={() => updateFilter("page", String(data.page + 1))} className="rounded-lg border px-4 py-2 text-blue-600 disabled:opacity-40">Next</button>
+          </nav>
         )}
       </div>
     </section>

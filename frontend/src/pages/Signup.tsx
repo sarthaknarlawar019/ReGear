@@ -1,15 +1,40 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { UserRound, Mail, Lock, ArrowRight, Eye, EyeOff } from "lucide-react";
+import api, { apiError } from "../services/api";
+import { useAuth } from "../services/auth-context";
+import type { User } from "../services/auth-context";
 
 function Signup() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const { setUser } = useAuth();
+  const navigate = useNavigate();
+  const { state } = useLocation();
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    alert("Signup functionality will be connected to the backend later.");
+    const form = new FormData(event.currentTarget);
+    if (form.get("password") !== form.get("confirmPassword")) {
+      setError("Passwords must match.");
+      return;
+    }
+    form.delete("confirmPassword");
+    setPending(true);
+    setError("");
+    try {
+      const { data } = await api.post<{ data: User }>("/auth/signup", Object.fromEntries(form));
+      setUser(data.data);
+      const from = state?.from;
+      navigate(typeof from === "string" && from.startsWith("/") && !from.startsWith("//") ? from : "/dashboard", { replace: true });
+    } catch (error) {
+      setError(apiError(error, "Could not create your account. Please try again."));
+    } finally {
+      setPending(false);
+    }
   };
 
   return (
@@ -39,6 +64,8 @@ function Signup() {
 
               <input
                 id="name"
+                name="name"
+                autoComplete="name"
                 type="text"
                 placeholder="Enter your full name"
                 required
@@ -60,6 +87,8 @@ function Signup() {
 
               <input
                 id="email"
+                name="email"
+                autoComplete="email"
                 type="email"
                 placeholder="Enter your email"
                 required
@@ -81,6 +110,8 @@ function Signup() {
 
               <input
                 id="password"
+                name="password"
+                autoComplete="new-password"
                 type={showPassword ? "text" : "password"}
                 placeholder="Create a password"
                 required
@@ -112,6 +143,8 @@ function Signup() {
 
               <input
                 id="confirmPassword"
+                name="confirmPassword"
+                autoComplete="new-password"
                 type={showConfirmPassword ? "text" : "password"}
                 placeholder="Confirm your password"
                 required
@@ -132,11 +165,21 @@ function Signup() {
             </div>
           </div>
 
+          <label className="block text-sm font-semibold text-slate-700">
+            Account type
+            <select name="role" defaultValue={state?.from === "/sell" ? "SELLER" : "BUYER"} className="block w-full mt-2 border border-slate-200 rounded-lg px-4 py-3 font-normal">
+              <option value="BUYER">Buyer</option>
+              <option value="SELLER">Seller</option>
+            </select>
+          </label>
+
+          {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
           <button
             type="submit"
+            disabled={pending}
             className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3.5 rounded-lg transition"
           >
-            Create Account
+            {pending ? "Creating account…" : "Create Account"}
             <ArrowRight size={18} />
           </button>
         </form>
@@ -145,6 +188,7 @@ function Signup() {
           Already have an account?{" "}
           <Link
             to="/login"
+            state={state}
             className="text-blue-600 font-semibold hover:text-blue-700"
           >
             Sign In

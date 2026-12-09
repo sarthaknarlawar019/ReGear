@@ -2,11 +2,32 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Search, UserRound, Plus, Menu, X } from "lucide-react";
+import api, { apiError } from "../services/api";
+import { useAuth } from "../services/auth-context";
 
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [logoutError, setLogoutError] = useState("");
+  const [pending, setPending] = useState(false);
+  const { user, setUser, loading } = useAuth();
   const navigate = useNavigate();
+  const canSell = !user || user.role !== "BUYER";
+
+  const logout = async () => {
+    setLogoutError("");
+    setPending(true);
+    try {
+      await api.post("/auth/logout");
+      setUser(null);
+      setMenuOpen(false);
+      navigate("/login", { replace: true });
+    } catch (error) {
+      setLogoutError(apiError(error, "Could not sign out. Please try again."));
+    } finally {
+      setPending(false);
+    }
+  };
 
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -65,6 +86,12 @@ function Navbar() {
           </form>
 
           <div className="hidden lg:flex items-center gap-5">
+            {user ? <>
+              <Link to="/dashboard" className="flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-blue-600">
+                <UserRound size={18} /> Dashboard
+              </Link>
+              <button type="button" disabled={pending} onClick={logout} className="text-sm font-medium text-slate-600 hover:text-blue-600">Sign out</button>
+            </> : !loading && <>
             <Link
               to="/login"
               className="flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-blue-600 transition"
@@ -79,14 +106,15 @@ function Navbar() {
             >
               Sign Up
             </Link>
+            </>}
 
-            <Link
-              to="/login"
+            {canSell && <Link
+              to="/sell"
               className="flex items-center gap-2 text-sm font-semibold text-blue-600 border border-blue-600 hover:bg-blue-50 px-4 py-2.5 rounded-lg transition"
             >
               <Plus size={17} />
               Sell Product
-            </Link>
+            </Link>}
           </div>
 
           <button
@@ -135,6 +163,10 @@ function Navbar() {
             </nav>
 
             <div className="grid grid-cols-2 gap-3">
+              {user ? <>
+                <Link to="/dashboard" onClick={() => setMenuOpen(false)} className="text-center border border-slate-200 rounded-lg py-2.5 text-sm">Dashboard</Link>
+                <button type="button" disabled={pending} onClick={logout} className="text-center border border-slate-200 rounded-lg py-2.5 text-sm">Sign out</button>
+              </> : !loading && <>
               <Link
                 to="/login"
                 onClick={() => setMenuOpen(false)}
@@ -150,17 +182,19 @@ function Navbar() {
               >
                 Sign Up
               </Link>
+              </>}
 
-              <Link
+              {canSell && <Link
                 to="/sell"
                 onClick={() => setMenuOpen(false)}
                 className="col-span-2 text-center border border-blue-600 text-blue-600 hover:bg-blue-50 rounded-lg py-2.5 text-sm font-semibold"
               >
                 + Sell Product
-              </Link>
+              </Link>}
             </div>
           </div>
         )}
+        {logoutError && <p role="alert" className="pb-3 text-sm text-red-600">{logoutError}</p>}
       </div>
     </header>
   );

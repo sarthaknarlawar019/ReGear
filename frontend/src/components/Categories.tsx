@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Smartphone,
@@ -6,31 +7,37 @@ import {
   Watch,
   ArrowUpRight,
 } from "lucide-react";
+import api from "../services/api";
 
-const categories = [
-  {
-    name: "Electronics",
-    description: "Phones, gadgets & more",
-    icon: Smartphone,
-  },
-  {
-    name: "Fashion",
-    description: "Clothing & everyday style",
-    icon: Shirt,
-  },
-  {
-    name: "Footwear",
-    description: "Shoes for every occasion",
-    icon: Footprints,
-  },
-  {
-    name: "Accessories",
-    description: "Watches, bags & extras",
-    icon: Watch,
-  },
-];
+const categoryIcons: Record<string, React.ElementType> = {
+  Electronics: Smartphone,
+  Fashion: Shirt,
+  Footwear: Footprints,
+  Accessories: Watch,
+};
+
+type Category = {
+  id: number;
+  name: string;
+  slug: string;
+};
 
 function Categories() {
+  const [categories, setCategories] = useState<Category[]>([]);
+
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const response = await api.get("/categories");
+        setCategories(response.data.data);
+      } catch (error) {
+        console.error("Failed to fetch categories:", error);
+      }
+    };
+
+    fetchCategories();
+  }, []);
+
   return (
     <section className="bg-white py-16 lg:py-20">
       <div className="max-w-7xl mx-auto px-6 lg:px-8">
@@ -50,12 +57,12 @@ function Categories() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {categories.map((category) => {
-            const Icon = category.icon;
+            const Icon = categoryIcons[category.name] || Smartphone;
 
             return (
               <Link
-                to={`/products?category=${encodeURIComponent(category.name)}`}
-                key={category.name}
+                to={`/products?category=${encodeURIComponent(category.slug)}`}
+                key={category.id}
                 className="group flex items-center justify-between gap-4 p-6 rounded-xl border border-slate-200 bg-white hover:border-blue-300 hover:shadow-md transition"
               >
                 <div>
@@ -68,7 +75,7 @@ function Categories() {
                   </h3>
 
                   <p className="text-sm text-slate-500 mt-1">
-                    {category.description}
+                    Explore products
                   </p>
                 </div>
 

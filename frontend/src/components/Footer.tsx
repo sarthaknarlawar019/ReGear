@@ -7,6 +7,8 @@ import {
   FaXTwitter,
 } from "react-icons/fa6";
 
+const copyrightYear = new Date().getFullYear();
+
 function Footer() {
   return (
     <footer className="bg-white border-t border-slate-200 text-slate-600">
@@ -103,12 +105,12 @@ function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/login" className="hover:text-blue-600 transition">
+                <Link to="/dashboard/orders" className="hover:text-blue-600 transition">
                   My Orders
                 </Link>
               </li>
               <li>
-                <Link to="/login" className="hover:text-blue-600 transition">
+                <Link to="/dashboard/listings" className="hover:text-blue-600 transition">
                   My Listings
                 </Link>
               </li>
@@ -144,7 +146,7 @@ function Footer() {
 
         <div className="border-t border-slate-200 pt-6 flex flex-col md:flex-row items-center justify-between gap-4">
           <p className="text-xs text-slate-500 text-center">
-            © {new Date().getFullYear()} ReGear. All rights reserved.
+            © {copyrightYear} ReGear. All rights reserved.
           </p>
 
           <div className="flex items-center gap-5 text-xs text-slate-500">

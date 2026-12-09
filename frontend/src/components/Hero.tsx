@@ -32,7 +32,7 @@ function Hero() {
               </Link>
 
               <Link
-                to="/login"
+                to="/sell"
                 className="inline-flex items-center gap-2 border border-slate-300 hover:border-blue-600 hover:text-blue-600 text-slate-700 font-semibold px-6 py-3.5 rounded-lg transition"
               >
                 Start Selling

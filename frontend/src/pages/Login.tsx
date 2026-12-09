@@ -1,14 +1,34 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Mail, Lock, ArrowRight, Eye, EyeOff } from "lucide-react";
+import api, { apiError } from "../services/api";
+import { useAuth } from "../services/auth-context";
+import type { User } from "../services/auth-context";
 
 function Login() {
   const [showPassword, setShowPassword] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const { setUser } = useAuth();
+  const navigate = useNavigate();
+  const { state } = useLocation();
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    alert("Login functionality will be connected to the backend later.");
+    const form = new FormData(event.currentTarget);
+    setPending(true);
+    setError("");
+    try {
+      const { data } = await api.post<{ data: User }>("/auth/login", Object.fromEntries(form));
+      setUser(data.data);
+      const from = state?.from;
+      navigate(typeof from === "string" && from.startsWith("/") && !from.startsWith("//") ? from : "/dashboard", { replace: true });
+    } catch (error) {
+      setError(apiError(error, "Could not sign in. Please try again."));
+    } finally {
+      setPending(false);
+    }
   };
 
   return (
@@ -23,6 +43,7 @@ function Login() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
+          {typeof state?.message === "string" && <p className="text-sm text-green-700" role="status">{state.message}</p>}
           <div>
             <label
               htmlFor="email"
@@ -36,6 +57,8 @@ function Login() {
 
               <input
                 id="email"
+                name="email"
+                autoComplete="email"
                 type="email"
                 placeholder="Enter your email"
                 required
@@ -57,6 +80,8 @@ function Login() {
 
               <input
                 id="password"
+                name="password"
+                autoComplete="current-password"
                 type={showPassword ? "text" : "password"}
                 placeholder="Enter your password"
                 required
@@ -74,11 +99,13 @@ function Login() {
             </div>
           </div>
 
+          {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
           <button
             type="submit"
+            disabled={pending}
             className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3.5 rounded-lg transition"
           >
-            Sign In
+            {pending ? "Signing in…" : "Sign In"}
             <ArrowRight size={18} />
           </button>
         </form>
@@ -94,6 +121,7 @@ function Login() {
           Don't have an account?{" "}
           <Link
             to="/signup"
+            state={state}
             className="text-blue-600 font-semibold hover:text-blue-700"
           >
             Create Account

@@ -1,107 +1,35 @@
-import { Link, useParams } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   ShieldCheck,
   MapPin,
   ShoppingBag,
-  Heart,
 } from "lucide-react";
-
-const products = [
-  {
-    id: 1,
-    name: "Wireless Headphones",
-    category: "Electronics",
-    condition: "Like New",
-    price: 2499,
-    image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=900",
-    description:
-      "Experience immersive sound with these wireless headphones. A great choice for music lovers looking for quality at an affordable price.",
-  },
-  {
-    id: 2,
-    name: "Classic Backpack",
-    category: "Accessories",
-    condition: "Good",
-    price: 1299,
-    image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=900",
-    description:
-      "A practical everyday backpack with a spacious interior and a comfortable design. Ideal for college, travel and daily use.",
-  },
-  {
-    id: 3,
-    name: "Running Sneakers",
-    category: "Footwear",
-    condition: "Like New",
-    price: 1899,
-    image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=900",
-    description:
-      "Comfortable and stylish running sneakers suitable for everyday activities and casual outings.",
-  },
-  {
-    id: 4,
-    name: "Smart Watch",
-    category: "Electronics",
-    condition: "Good",
-    price: 2999,
-    image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=900",
-    description:
-      "A stylish smartwatch for keeping track of your daily activity while complementing your everyday look.",
-  },
-  {
-    id: 5,
-    name: "Casual T-Shirt",
-    category: "Fashion",
-    condition: "Like New",
-    price: 499,
-    image: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=900",
-    description:
-      "A comfortable casual T-shirt with a simple design, perfect for everyday wear.",
-  },
-  {
-    id: 6,
-    name: "Digital Camera",
-    category: "Electronics",
-    condition: "Good",
-    price: 8999,
-    image: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=900",
-    description:
-      "Capture memorable moments with this digital camera. A useful option for photography enthusiasts.",
-  },
-  {
-    id: 7,
-    name: "Leather Watch",
-    category: "Accessories",
-    condition: "Like New",
-    price: 1599,
-    image: "https://images.unsplash.com/photo-1524805444758-089113d48a6d?w=900",
-    description:
-      "A classic timepiece with a leather strap and a timeless design.",
-  },
-  {
-    id: 8,
-    name: "Sports Shoes",
-    category: "Footwear",
-    condition: "Good",
-    price: 1499,
-    image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=900",
-    description:
-      "Versatile sports shoes designed for comfort during everyday activities.",
-  },
-];
+import api, { apiError } from "../services/api";
+import { formatPrice, formatStatus, imageSrc, useApiResource } from "../services/marketplace";
+import type { Product } from "../services/marketplace";
+import { useAuth } from "../services/auth-context";
 
 function ProductDetails() {
   const { id } = useParams();
+  const { data: product, loading, error } = useApiResource<Product>(`/products/${id}`, "Product not found or could not be loaded.");
 
-  const product = products.find((item) => item.id === Number(id));
+  if (loading) {
+    return (
+      <section className="min-h-[60vh] flex items-center justify-center">
+        <p className="text-slate-500">Loading product details...</p>
+      </section>
+    );
+  }
 
-  if (!product) {
+  if (error || !product) {
     return (
       <section className="min-h-[60vh] flex flex-col items-center justify-center px-6 text-center">
         <h1 className="text-2xl font-bold text-slate-900">Product Not Found</h1>
 
         <p className="text-slate-500 mt-2">
-          The product you're looking for doesn't exist.
+          {error || "The product you're looking for doesn't exist."}
         </p>
 
         <Link
@@ -112,6 +40,32 @@ function ProductDetails() {
         </Link>
       </section>
     );
+  }
+
+  return <ProductView key={product.id} product={product} />;
+}
+
+function ProductView({ product }: { product: Product }) {
+  const { user, loading: checkingSession } = useAuth();
+  const navigate = useNavigate();
+  const [ordering, setOrdering] = useState(false);
+  const [orderError, setOrderError] = useState("");
+  const [selectedId, setSelectedId] = useState(product.images[0]?.id);
+  const selectedImage = product.images.find((image) => image.id === selectedId) ?? product.images[0];
+  const canManage = user?.role === "ADMIN" || (user?.role === "SELLER" && user.id === product.seller.id);
+  const ownListing = user?.id === product.seller.id;
+
+  async function buyNow() {
+    setOrdering(true);
+    setOrderError("");
+    try {
+      const { data } = await api.post<{ data: { id: string } }>("/orders", { productId: product.id });
+      navigate(`/dashboard/orders/${data.data.id}`);
+    } catch (error) {
+      setOrderError(apiError(error, "Could not place your order. Please try again."));
+    } finally {
+      setOrdering(false);
+    }
   }
 
   return (
@@ -126,33 +80,63 @@ function ProductDetails() {
         </Link>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16">
-          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-            <div className="aspect-square bg-slate-100">
-              <img
-                src={product.image}
-                alt={product.name}
-                className="w-full h-full object-contain"
-              />
+          <div>
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="aspect-square bg-slate-100">
+                <img
+                  src={
+                    selectedImage ? imageSrc(selectedImage.imageUrl) :
+                    "https://placehold.co/600x600?text=No+Image"
+                  }
+                  alt={product.title}
+                  className="w-full h-full object-contain"
+                />
+              </div>
             </div>
+
+            {product.images && product.images.length > 1 && (
+              <div className="grid grid-cols-5 gap-3 mt-4">
+                {product.images.map((image, index) => (
+                  <button
+                    key={image.id}
+                    type="button"
+                    onClick={() => setSelectedId(image.id)}
+                    aria-label={`Show image ${index + 1}`}
+                    aria-pressed={selectedImage?.id === image.id}
+                    className={`aspect-square rounded-lg overflow-hidden border-2 ${
+                      selectedImage?.id === image.id
+                        ? "border-blue-600"
+                        : "border-slate-200"
+                    }`}
+                  >
+                    <img
+                      src={imageSrc(image.imageUrl)}
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="py-2">
             <div className="flex items-center gap-3 mb-5">
               <span className="text-sm font-semibold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-full">
-                {product.category}
+                {product.category.name}
               </span>
 
               <span className="text-sm text-slate-500">
-                {product.condition}
+                {formatStatus(product.condition)}
               </span>
             </div>
 
             <h1 className="text-3xl sm:text-4xl font-bold text-slate-900">
-              {product.name}
+              {product.title}
             </h1>
 
             <p className="text-3xl font-bold text-blue-600 mt-5">
-              ₹{product.price.toLocaleString("en-IN")}
+              {formatPrice(product.price)}
             </p>
 
             <div className="border-t border-b border-slate-200 py-6 my-7">
@@ -160,7 +144,9 @@ function ProductDetails() {
                 Product Description
               </h2>
 
-              <p className="text-slate-500 leading-8">{product.description}</p>
+              <p className="text-slate-500 leading-8">
+                {product.description || "No description provided."}
+              </p>
             </div>
 
             <div className="space-y-4 mb-8">
@@ -171,37 +157,39 @@ function ProductDetails() {
 
               <div className="flex items-center gap-3 text-sm text-slate-600">
                 <MapPin size={20} className="text-blue-600" />
-                Seller location: India
+                Seller location: {product.location || "Not specified"}
               </div>
 
               <div className="flex items-center gap-3 text-sm text-slate-600">
                 <ShoppingBag size={20} className="text-blue-600" />
-                Available on ReGear
+                Sold by {product.seller.name}
               </div>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-4">
+              {product.status === "AVAILABLE" && canManage ? (
+                <Link to={`/dashboard/listings/${product.id}/edit`} className="flex-1 inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3.5 px-6 rounded-lg">Edit listing</Link>
+              ) : product.status !== "AVAILABLE" ? <p className="rounded-lg bg-slate-100 px-6 py-3.5 font-semibold text-slate-600">Sold</p> :
+              ownListing ? <p className="text-sm text-slate-600">This is your listing.</p> :
+              checkingSession ? <p role="status" className="text-sm text-slate-600">Checking your session…</p> : user ? (
+                <button type="button" disabled={ordering} onClick={buyNow} className="flex-1 inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3.5 px-6 rounded-lg disabled:opacity-60">
+                  {ordering ? "Placing order…" : "Buy Now"}
+                </button>
+              ) : (
               <Link
                 to="/login"
+                state={{ from: `/products/${product.id}` }}
                 className="flex-1 inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3.5 px-6 rounded-lg transition"
               >
                 Buy Now
               </Link>
-
-              <button
-                type="button"
-                aria-label="Add to wishlist"
-                onClick={() => alert("Wishlist will be available soon!")}
-                className="inline-flex items-center justify-center gap-2 border border-slate-300 hover:border-blue-600 hover:text-blue-600 text-slate-700 font-semibold py-3.5 px-6 rounded-lg transition"
-              >
-                <Heart size={19} />
-                Save
-              </button>
+              )}
             </div>
+            {orderError && <p role="alert" className="mt-4 text-sm text-red-600">{orderError}</p>}
 
-            <p className="text-xs text-slate-400 mt-5">
+            {!user && product.status === "AVAILABLE" && <p className="text-xs text-slate-400 mt-5">
               Sign in to continue with your purchase.
-            </p>
+            </p>}
           </div>
         </div>
       </div>
