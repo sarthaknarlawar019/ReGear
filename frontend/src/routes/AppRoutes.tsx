@@ -9,7 +9,6 @@ import MainLayout from "../layouts/MainLayout";
 import SellProduct from "../pages/SellProduct";
 import Contact from "../pages/Contact";
 import NotFound from "../errors/NotFound";
-import ProtectedRoute from "./ProtectedRoute";
 
 function AppRoutes() {
   return (
@@ -22,9 +21,8 @@ function AppRoutes() {
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
 
-          <Route element={<ProtectedRoute />}>
-            <Route path="/sell" element={<SellProduct />} />
-          </Route>
+          <Route path="/sell" element={<SellProduct />} />
+          
           <Route path="/contact" element={<Contact />} />
 
           <Route path="*" element={<NotFound />} />
