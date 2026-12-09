@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, Upload, ImagePlus, X } from "lucide-react";
 
 function SellProduct() {
-  const [image, setImage] = useState<File | null>(null);
+  const [, setImage] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
 
   const handleImageChange = (event: ChangeEvent<HTMLInputElement>) => {
