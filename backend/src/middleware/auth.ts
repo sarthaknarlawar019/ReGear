@@ -22,7 +22,7 @@ const tokenScope = { issuer: "regear", audience: "regear-web" };
 const cookieOptions: CookieOptions = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
-  sameSite: "lax",
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
   path: "/api",
 };
 
